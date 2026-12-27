@@ -1,6 +1,6 @@
 # Customer Segmentation and Recommendation Starter (Online Retail)
 
-**Live demo:** <!-- LIVE_DEMO -->Not deployed yet<!-- /LIVE_DEMO -->
+**Live demo:** <!-- LIVE_DEMO -->https://06-customer-segmentation-and-recomm-xi.vercel.app/<!-- /LIVE_DEMO -->
 
 ## Problem
 E-commerce teams need to understand which customers drive revenue, which are at risk of churning, and what products to recommend next—including for new or unknown customers. This project segments online retail customers using RFM (Recency, Frequency, Monetary) clustering and provides product recommendations using item-based collaborative filtering, content-based TF-IDF similarity, and a popularity fallback for cold start.
