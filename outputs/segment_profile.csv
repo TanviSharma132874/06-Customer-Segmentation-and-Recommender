@@ -1,0 +1,5 @@
+segment,customers,recency_days,orders,spend,revenue_share_%
+Champions,686,8.0,10.0,3728.8,64.1
+Lapsed,1636,176.5,1.0,298.4,6.6
+Recent low-spenders,835,17.0,2.0,460.6,5.1
+Regulars,1177,52.0,4.0,1356.3,24.2

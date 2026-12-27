@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Segmentation &amp; Product Recommender</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <p class="eyebrow">UCI Online Retail Analytics</p>
+        <h1>Customer Segmentation &amp; Recommender</h1>
+        <p class="subtitle">RFM K-Means clustering (k=4), item-based collaborative filtering, and TF-IDF content similarity.</p>
+      </div>
+      <nav aria-label="Primary sections" class="top-nav">
+        <a href="#overview">Overview</a>
+        <a href="#charts">Charts</a>
+        <a href="#explorer">Segments</a>
+        <a href="#customer-search">Customer Search</a>
+        <a href="#product-search">Similar Products</a>
+        <a href="#method">Method</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <div id="load-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- OVERVIEW -->
+    <section id="overview" class="section" aria-labelledby="overview-heading">
+      <div class="section-head">
+        <h2 id="overview-heading">Overview</h2>
+        <p class="section-desc">Pipeline summary from raw transactions to customer segments and recommendation evaluation.</p>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Clean Transactions</span>
+          <strong class="kpi-value" id="kpi-clean-rows">—</strong>
+          <span class="kpi-meta" id="kpi-raw-rows">From — raw rows</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Customers Segmented</span>
+          <strong class="kpi-value" id="kpi-customers">—</strong>
+          <span class="kpi-meta" id="kpi-k">K-Means (k=—)</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Active Products</span>
+          <strong class="kpi-value" id="kpi-products">—</strong>
+          <span class="kpi-meta">Unique StockCodes</span>
+        </article>
+        <article class="kpi-card highlight">
+          <span class="kpi-label">Collaborative Hit Rate@10</span>
+          <strong class="kpi-value" id="kpi-cf-hit">—</strong>
+          <span class="kpi-meta" id="kpi-pop-hit">vs — popular baseline</span>
+        </article>
+      </div>
+
+      <div class="card cleaning-card">
+        <h3>Data Cleaning Pipeline</h3>
+        <div id="cleaning-steps" class="cleaning-bars" aria-label="Data cleaning row counts"></div>
+      </div>
+    </section>
+
+    <!-- SEGMENT CHARTS -->
+    <section id="charts" class="section" aria-labelledby="charts-heading">
+      <div class="section-head">
+        <h2 id="charts-heading">Segment Charts</h2>
+        <p class="section-desc">2D PCA projection of log-scaled RFM features and cluster selection diagnostics.</p>
+      </div>
+
+      <div class="charts-grid">
+        <article class="card chart-card">
+          <div class="card-header-row">
+            <div>
+              <h3>Customer Segments (PCA View)</h3>
+              <p class="card-sub">Hover or tap points to inspect Customer ID and segment. Click a legend item to filter.</p>
+            </div>
+            <button type="button" id="reset-pca-filter" class="btn-secondary btn-sm" hidden>Show all</button>
+          </div>
+          <div class="pca-legend" id="pca-legend" role="group" aria-label="Filter segments on PCA chart"></div>
+          <div class="canvas-wrap">
+            <canvas id="pca-canvas" width="640" height="400" aria-label="PCA scatter plot of customer segments"></canvas>
+            <div id="pca-tooltip" class="chart-tooltip" role="status" hidden></div>
+          </div>
+        </article>
+
+        <div class="charts-side">
+          <article class="card chart-card">
+            <h3>Customers vs. Revenue Share</h3>
+            <p class="card-sub">Champions represent a small share of customers but drive most revenue.</p>
+            <div id="share-chart" class="share-chart"></div>
+          </article>
+
+          <article class="card chart-card">
+            <h3>Silhouette Score by k</h3>
+            <p class="card-sub">k=2 has highest silhouette (0.433); k=4 (0.338) yields actionable business groups.</p>
+            <div id="silhouette-chart" class="svg-chart-wrap"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEGMENT EXPLORER -->
+    <section id="explorer" class="section" aria-labelledby="explorer-heading">
+      <div class="section-head">
+        <h2 id="explorer-heading">Segment Explorer</h2>
+        <p class="section-desc">Select a segment to inspect its profile, suggested action, and sample customer IDs.</p>
+      </div>
+
+      <div class="segment-tabs" id="segment-tabs" role="tablist" aria-label="Customer segments"></div>
+
+      <div id="segment-detail" class="card segment-detail" role="tabpanel" aria-live="polite"></div>
+
+      <div class="card table-card">
+        <h3>All Segments Comparison</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Segment</th>
+                <th scope="col" class="num">Customers</th>
+                <th scope="col" class="num">Median Recency (days)</th>
+                <th scope="col" class="num">Median Orders</th>
+                <th scope="col" class="num">Median Spend</th>
+                <th scope="col" class="num">Revenue Share</th>
+                <th scope="col">Suggested Action</th>
+              </tr>
+            </thead>
+            <tbody id="segment-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMER ID SEARCH -->
+    <section id="customer-search" class="section" aria-labelledby="customer-heading">
+      <div class="section-head">
+        <h2 id="customer-heading">Customer ID Search</h2>
+        <p class="section-desc">Look up any customer's RFM segment and top 5 collaborative filtering recommendations. Unknown IDs fall back to popular products.</p>
+      </div>
+
+      <div class="card search-card">
+        <form id="customer-form" class="search-form" novalidate>
+          <label for="customer-input" class="sr-only">Customer ID</label>
+          <input
+            id="customer-input"
+            type="text"
+            inputmode="numeric"
+            placeholder="Enter Customer ID (e.g. 12346, 17850, or 99999)"
+            autocomplete="off"
+          >
+          <button type="submit" class="btn-primary">Look up customer</button>
+        </form>
+        <div class="quick-picks">
+          <span>Try:</span>
+          <button type="button" class="chip" data-customer="12346">12346</button>
+          <button type="button" class="chip" data-customer="17850">17850</button>
+          <button type="button" class="chip" data-customer="14646">14646</button>
+          <button type="button" class="chip" data-customer="99999">99999 (unknown)</button>
+        </div>
+
+        <div id="customer-result" class="result-area" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- SIMILAR PRODUCT SEARCH -->
+    <section id="product-search" class="section" aria-labelledby="product-heading">
+      <div class="section-head">
+        <h2 id="product-heading">Similar Product Search</h2>
+        <p class="section-desc">Find the top 5 content-based similar products (TF-IDF on product descriptions) by StockCode or name.</p>
+      </div>
+
+      <div class="card search-card">
+        <form id="product-form" class="search-form" novalidate>
+          <label for="product-input" class="sr-only">Product StockCode or name</label>
+          <input
+            id="product-input"
+            type="text"
+            placeholder="Enter StockCode or keyword (e.g. 85123A or HEART)"
+            autocomplete="off"
+          >
+          <button type="submit" class="btn-primary">Find similar</button>
+        </form>
+        <div class="quick-picks">
+          <span>Try:</span>
+          <button type="button" class="chip" data-product="85123A">85123A</button>
+          <button type="button" class="chip" data-product="22423">22423</button>
+          <button type="button" class="chip" data-product="47566">47566</button>
+          <button type="button" class="chip" data-product="85099B">85099B</button>
+        </div>
+
+        <div id="product-matches" class="match-list" aria-live="polite"></div>
+        <div id="product-result" class="result-area" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- METHOD & LIMITATIONS -->
+    <section id="method" class="section" aria-labelledby="method-heading">
+      <div class="section-head">
+        <h2 id="method-heading">Method &amp; Limitations</h2>
+        <p class="section-desc">Modeling details, evaluation metrics, and known caveats.</p>
+      </div>
+
+      <div class="method-grid">
+        <article class="card">
+          <h3>Segmentation Pipeline</h3>
+          <ul>
+            <li><strong>Dataset:</strong> UCI Online Retail (<span id="m-raw">541,909</span> raw rows &rarr; <span id="m-clean">391,150</span> clean rows, <span id="m-cust">4,334</span> customers).</li>
+            <li><strong>Cleaning:</strong> Removed duplicates, missing CustomerID/Description, cancellations (<code>C</code> invoices), non-positive quantity/price, and non-product StockCodes.</li>
+            <li><strong>Features:</strong> RFM (Recency, Frequency, Monetary) transformed with <code>log1p</code> and standardized with <code>StandardScaler</code>.</li>
+            <li><strong>Clustering:</strong> K-Means with <code>k=4</code> (silhouette <span id="m-km-sil">0.338</span>), compared against Ward hierarchical clustering (silhouette <span id="m-hc-sil">0.243</span>, ARI <span id="m-ari">0.370</span>).</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Recommender &amp; Evaluation</h3>
+          <ul>
+            <li><strong>Collaborative filtering:</strong> Item-based cosine similarity on the binary customer-product matrix; excludes already-owned items.</li>
+            <li><strong>Content-based:</strong> TF-IDF (English stop words) cosine similarity on product descriptions.</li>
+            <li><strong>Cold start:</strong> Unknown customer IDs receive the top 5 most popular products by unique customer count.</li>
+            <li><strong>Leave-one-out test:</strong> Evaluated on <span id="m-tested">4,076</span> customers with &ge;5 items: Hit rate@10 is <strong id="m-cf">0.165</strong> (collaborative) vs <strong id="m-pop">0.043</strong> (popular baseline).</li>
+          </ul>
+        </article>
+
+        <article class="card limitations-card">
+          <h3>Limitations</h3>
+          <ul>
+            <li><strong>Soft segment boundaries:</strong> Customer behavior is a continuum (K-Means vs Hierarchical ARI is 0.370), so boundaries between adjacent segments are not sharp.</li>
+            <li><strong>Silhouette trade-off:</strong> Silhouette peaks at <code>k=2</code> (0.433), which only separates strong from weak customers; <code>k=4</code> (0.338) was chosen for actionable marketing groups.</li>
+            <li><strong>Random hold-out evaluation:</strong> The leave-one-out test hides a random item rather than using a time-based split, so real future performance may be lower.</li>
+            <li><strong>Qualitative content check:</strong> Content-based TF-IDF recommendations were checked by inspecting examples rather than a quantitative offline metric.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Static web dashboard for Project 06: Customer Segmentation &amp; Recommender (UCI Online Retail).</p>
+    </div>
+  </footer>
+
+  <script src="./script.js"></script>
+</body>
+</html>
